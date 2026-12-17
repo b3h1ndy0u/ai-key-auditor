@@ -1,0 +1,22 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Store / runtime data (contains API keys — never commit)
+store.json
+*.store.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Test output
+tests/output/
+tests/screenshots/

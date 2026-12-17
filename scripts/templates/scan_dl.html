@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ai-key-auditor — report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ground: #09090b;
+    --surface: #131318;
+    --raised: #191920;
+    --border: #22222a;
+    --rule: #1a1a22;
+    --control: #2c2c36;
+    --subtle: #626272;
+    --text: #ededf0;
+    --muted: #8e8e9e;
+    --accent: #ff3b30;
+    --accent-hover: #e03026;
+    --positive: #30d158;
+    --negative: #ff3b30;
+    --warning: #ff9f0a;
+    --chart-1: #ededf0;
+    --chart-2: #ff3b30;
+    --chart-3: #007aff;
+    --pill-positive-bg: rgba(48,209,88,.12); --pill-positive-ink: #30d158;
+    --pill-negative-bg: rgba(255,59,48,.12); --pill-negative-ink: #ff6a61;
+    --pill-warning-bg: rgba(255,159,10,.12); --pill-warning-ink: #ff9f0a;
+    --pill-neutral-bg: #1f1f28; --pill-neutral-ink: #8e8e9e;
+    --radius-card: 10px;
+    --radius-control: 8px;
+    --row-height: 44px;
+    --sidebar-width: 256px;
+    --gap: 12px;
+    --pad: 24px;
+    --control-height: 36px;
+    --fs-title: 24px;
+    --fs-section: 16px;
+    --fs-kpi: 30px;
+    --fs-body: 14px;
+    --fs-small: 12px;
+    --mono: SFMono-Regular, Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  }
+  *{box-sizing:border-box}
+  html{scrollbar-color:var(--control) transparent}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--control);border-radius:5px}
+  ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+  ::-webkit-scrollbar-track{background:transparent}
+  .btn:focus-visible,.sidebar .nav button:focus-visible,.qcb:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  html,body{margin:0;padding:0;height:100%;color-scheme:dark}
+  body{
+    background:var(--ground);
+    color:var(--text);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size:var(--fs-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--chart-3);text-decoration:none}
+  a:hover{text-decoration:underline}
+  ::selection{background:rgba(255,59,48,.28);color:#fff}
+
+  /* ---- open plane layout ---- */
+  .frame{display:flex;min-height:100vh}
+  .sidebar{
+    width:var(--sidebar-width);
+    background:var(--ground);
+    display:flex;flex-direction:column;
+    padding:20px 0;
+  }
+  .sidebar .logo{
+    padding:0 20px 20px;
+    font-weight:700;font-size:15px;
+    color:var(--text);
+    display:flex;align-items:center;gap:12px;
+  }
+  .sidebar .logo::before{
+    content:"A";width:32px;height:32px;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#ff453a,#d70015);
+    border-radius:8px;color:#fff;font-weight:800;font-size:18px;
+  }
+  .sidebar .nav{display:flex;flex-direction:column;gap:2px;padding:0 12px}
+  .sidebar .nav button{
+    font-family:inherit;font-size:14px;
+    background:transparent;color:var(--muted);border:none;
+    padding:8px 12px;cursor:pointer;border-radius:var(--radius-control);
+    text-align:left;position:relative;transition:all .15s ease;
+  }
+  .sidebar .nav button:hover{background:var(--raised);color:var(--text)}
+  .sidebar .nav button.on{color:var(--text);font-weight:600;background:var(--raised)}
+  .sidebar .nav button.on::before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:4px;background:var(--accent);border-radius:0 3px 3px 0}
+  .sidebar .nav .n{display:none}
+  .sidebar .foot{margin-top:auto;padding:20px;color:var(--muted);font-size:var(--fs-small)}
+
+  .sheet{
+    flex:1;
+    background:var(--ground);
+    padding:var(--pad);
+    overflow-y:auto;
+  }
+
+  /* ---- header ---- */
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+  .brand .logo{color:var(--text);font-weight:700;font-size:var(--fs-title)}
+  .brand .logo .pfx{color:var(--muted);font-weight:400}
+  .ver{color:var(--muted);font-size:var(--fs-small)}
+  .path{color:var(--muted);font-size:var(--fs-small);margin-top:6px;word-break:break-all}
+  .path b{color:var(--text);font-weight:400}
+
+  /* ---- stat strip ---- */
+  .strip{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:18px 0 6px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px 16px;position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .stat .k{color:var(--muted);font-size:var(--fs-small)}
+  .stat .v{font-size:var(--fs-kpi);margin-top:4px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat .v.neg{color:var(--negative)}
+  .stat .v.pos{color:var(--positive)}
+  .stat .sub{color:var(--muted);font-size:var(--fs-small);margin-top:2px}
+  .stat.alert .v{color:var(--warning)}
+  .stat-icon{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .stat-icon.blue{background:rgba(0,122,255,.15)}
+  .stat-icon.red{background:rgba(255,59,48,.15)}
+  .stat-icon.green{background:rgba(48,209,88,.15)}
+
+  /* ---- sections ---- */
+  section{display:none}
+  section.on{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+  h2.sec{font-size:var(--fs-section);font-weight:500;color:var(--text);
+    margin:0 0 4px}
+  h2.sec .pr{color:var(--chart-3)}
+  .secdesc{color:var(--muted);font-size:var(--fs-small);margin:0 0 18px}
+
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+  .panehead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:10px 12px;border-bottom:1px solid var(--border);background:var(--raised)}
+  .panehead .lbl{color:var(--muted);font-size:var(--fs-small)}
+
+  /* ---- controls ---- */
+  input[type=text],select,textarea{
+    font-family:inherit;font-size:var(--fs-body);color:var(--text);
+    background:var(--surface);border:1px solid var(--control);border-radius:var(--radius-control);
+    padding:7px 10px;outline:none;
+  }
+  input[type=text]:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,59,48,.15)}
+  .btn{
+    font-family:inherit;font-size:var(--fs-small);cursor:pointer;
+    background:var(--raised);color:var(--text);border:1px solid var(--control);
+    padding:7px 12px;border-radius:var(--radius-control);transition:all .15s ease;
+  }
+  .btn:hover{border-color:var(--text);color:var(--text)}
+  .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.pri:hover{background:var(--accent-hover)}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:4px 9px;font-size:var(--fs-small)}
+  .btn.danger{color:var(--negative);border-color:rgba(196,36,42,.4)}
+  .btn.danger:hover{background:rgba(196,36,42,.06);border-color:var(--negative)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .ctl{display:inline-flex;align-items:center;gap:8px}
+  .ctl .lab{color:var(--muted);font-size:var(--fs-small)}
+  .grow{flex:1}
+
+  /* ---- table ---- */
+  .tblwrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:var(--fs-body)}
+  thead th{
+    text-align:left;color:var(--subtle);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;
+    padding:12px 14px;border-bottom:1px solid var(--border);
+    position:sticky;top:0;background:var(--surface);white-space:nowrap;cursor:pointer;user-select:none;
+  }
+  thead th .arrow{color:var(--chart-3);margin-left:5px}
+  tbody td{padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:middle}
+  tbody tr:hover{background:var(--raised)}
+  tbody tr[data-idx]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  tbody tr:last-child td{border-bottom:none}
+  .cell-key{font-family:var(--mono);color:var(--text);word-break:break-all;max-width:460px}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .num.neg{color:var(--negative)}
+  .num.pos{color:var(--positive)}
+
+  .tag{display:inline-block;font-size:var(--fs-small);padding:2px 7px;border-radius:10px;line-height:1.5}
+  .tag.valid{color:var(--pill-positive-ink);background:var(--pill-positive-bg)}
+  .tag.invalid{color:var(--pill-negative-ink);background:var(--pill-negative-bg)}
+  .tag.rate_limited{color:var(--pill-warning-ink);background:var(--pill-warning-bg)}
+  .tag.unknown{color:var(--pill-neutral-ink);background:var(--pill-neutral-bg)}
+  .tag.error{color:var(--warning);border:1px solid rgba(146,64,14,.3);background:transparent}
+
+  .rsk{font-size:var(--fs-small)}
+  .rsk.critical{color:var(--negative)}
+  .rsk.high{color:var(--warning)}
+  .rsk.medium{color:var(--warning)}
+  .rsk.low{color:var(--positive)}
+  .rsk.info,.rsk.unknown{color:var(--muted)}
+
+  .prov{color:var(--muted);white-space:nowrap}
+  .src{color:var(--muted);font-size:var(--fs-small);word-break:break-all;max-width:220px}
+  .src .hl{color:var(--chart-3)}
+
+  /* found-in block (expanded row) */
+  .foundin{display:flex;align-items:center;gap:6px;margin:4px 0}
+  .fp{font-family:var(--mono);font-size:var(--fs-small);color:var(--text);word-break:break-all;
+    background:var(--ground);border:1px solid var(--rule);border-radius:6px;padding:3px 8px}
+  .morebtn{cursor:pointer;border:none;background:none;color:var(--chart-3);font-size:var(--fs-small);
+    padding:2px 0;margin-top:4px}
+  .morebtn:hover{text-decoration:underline}
+
+  /* ---- motion ---- */
+  @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .stat{animation:cardIn .35s ease backwards}
+  .stat:nth-child(2){animation-delay:.05s}
+  .stat:nth-child(3){animation-delay:.1s}
+  .stat:nth-child(4){animation-delay:.15s}
+  .stat:nth-child(5){animation-delay:.2s}
+  .stat:nth-child(6){animation-delay:.25s}
+  @keyframes detailIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  tr.detail .dgrid{animation:detailIn .18s ease}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
+
+  /* ---- print ---- */
+  @media print{
+    :root{color-scheme:light}
+    body{background:#fff;color:#141416}
+    .sidebar{display:none}
+    .stat,.pcard,.pg form{background:#fff;border-color:#d9d9de}
+    .stat .stat-icon{display:none}
+    tbody tr:hover{background:transparent}
+    .detail{background:#f7f7f9}
+    .panehead{display:none}
+    .pre{background:#f7f7f9;border-color:#e2e2e6}
+    .fp{background:#f2f2f5;border-color:#d9d9de}
+  }
+
+  .cpb{cursor:pointer;opacity:.55;margin-left:8px;vertical-align:middle;border:none;background:none;
+    color:var(--muted);font-size:13px;padding:2px 4px;border-radius:3px}
+  .cpb:hover{opacity:1;color:var(--chart-3);background:rgba(29,95,191,.06)}
+  .cpb.did{color:var(--positive);opacity:1}
+
+  .key-text{cursor:pointer;user-select:all}
+  .key-text:hover{color:var(--chart-3);background:rgba(29,95,191,.05);border-radius:2px}
+  .key-text.copied{color:var(--positive);background:rgba(46,125,50,.08)}
+
+  /* ---- live quick-check cell ---- */
+  .livewrap{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .qcb{cursor:pointer;font-family:var(--mono);font-size:var(--fs-small);line-height:1;
+    background:transparent;color:var(--muted);border:1px solid var(--control);
+    padding:4px 8px;border-radius:var(--radius-control);transition:all .15s ease;}
+  .qcb:hover{color:var(--chart-3);border-color:var(--chart-3);background:rgba(29,95,191,.05)}
+  .qcb:disabled{opacity:.5;cursor:not-allowed}
+  .qcb.pri{color:var(--accent);border-color:var(--accent);background:rgba(255,59,48,.1)}
+  .livechip{display:inline-block;font-size:var(--fs-small);
+    padding:2px 7px;border-radius:10px;line-height:1.6;
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  .livechip.ok{color:var(--pill-positive-ink);background:var(--pill-positive-bg)}
+  .livechip.err{color:var(--pill-negative-ink);background:var(--pill-negative-bg)}
+  .livechip.opaque{color:var(--pill-warning-ink);background:var(--pill-warning-bg)}
+  .livechip.busy{color:var(--chart-3);background:rgba(29,95,191,.06)}
+  .livechip.skip{color:var(--muted);background:var(--pill-neutral-bg)}
+  #qcmode{background:var(--surface);color:var(--text);border:1px solid var(--control);border-radius:var(--radius-control);
+    padding:4px 6px;font-family:var(--mono);font-size:var(--fs-small)}
+
+  .kfree-lab{cursor:pointer;color:var(--muted);font-size:var(--fs-small);user-select:none}
+  .kfree-lab input{accent-color:var(--chart-3);margin:0 4px 0 2px;cursor:pointer}
+  .kfree-lab .n{color:var(--subtle);font-size:var(--fs-small)}
+  .kfree-lab.on{color:var(--warning)}
+  .kfree-lab.on .n{color:var(--warning)}
+  .kfree-exp{color:var(--warning);border-color:rgba(146,64,14,.3)}
+  .kfree-exp:hover{border-color:var(--warning);color:var(--warning);background:rgba(146,64,14,.05)}
+  .freeb{display:inline-block;font-size:var(--fs-small);
+    padding:1px 6px;border-radius:10px;margin-left:6px;
+    color:var(--warning);border:1px solid rgba(146,64,14,.3);background:rgba(146,64,14,.03)}
+
+  .toggle{cursor:pointer;color:var(--muted);user-select:none;display:inline-block;width:14px}
+  .toggle:hover{color:var(--chart-3)}
+
+  /* provider filter */
+  .pfilter{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+  .pfilter select{font-size:var(--fs-small);padding:4px 8px}
+
+  /* detail row */
+  .detail{background:var(--raised)}
+  .detail td{padding:14px 16px;border-bottom:1px solid var(--border)}
+  .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .dgrid h4{margin:0 0 8px;font-size:var(--fs-small);font-weight:500;color:var(--muted)}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px dashed var(--rule);font-size:var(--fs-body)}
+  .kv span{color:var(--muted)}
+  .kv b{color:var(--text);font-weight:400;text-align:right}
+  .endpoints{font-size:var(--fs-body)}
+  .ep{display:flex;gap:10px;padding:2px 0}
+  .ep .st.ok{color:var(--positive)} .ep .st.err{color:var(--negative)} .ep .st.skip{color:var(--muted)}
+  .pre{background:var(--raised);border:1px solid var(--border);border-radius:var(--radius-control);padding:10px;
+    overflow:auto;max-height:220px;font-size:var(--fs-small);color:var(--muted);white-space:pre-wrap;word-break:break-word;font-family:var(--mono)}
+
+  .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+  .empty .big{font-size:28px;color:var(--subtle);margin-bottom:8px}
+
+  /* ---- providers ---- */
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+  .pcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;position:relative;overflow:hidden;transition:background .15s ease}
+  .pcard:hover{background:var(--raised)}
+  .pcard.has-free{border-color:rgba(146,64,14,.4)}
+  .pcard .bar{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--positive)}
+  .pcard.has-free .bar{background:var(--warning)}
+  .pcard .pname{font-size:15px;font-weight:700;margin-bottom:2px}
+  .pcard .pid{color:var(--muted);font-size:var(--fs-small)}
+  .pstats{display:flex;gap:14px;margin:14px 0;flex-wrap:wrap}
+  .pstats .b .n{font-size:20px;font-weight:400;font-variant-numeric:tabular-nums}
+  .pstats .b .l{color:var(--muted);font-size:var(--fs-small)}
+  .pcard .fin{border-top:1px solid var(--border);padding-top:12px;display:flex;justify-content:space-between;
+    font-size:var(--fs-body);margin-top:6px}
+  .pcard .fin .v{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+  .pcard .fin .v.neg{color:var(--negative)} .pcard .fin .v.pos{color:var(--positive)}
+  .badge-free{display:inline-block;font-size:var(--fs-small);color:var(--warning);border:1px solid rgba(146,64,14,.4);
+    padding:1px 6px;border-radius:10px;margin-top:8px}
+  .models-mini{margin-top:12px;font-size:var(--fs-small);color:var(--muted);word-break:break-word}
+  .models-mini .m{display:inline-block;margin:2px 4px 2px 0;color:var(--muted)}
+  .models-mini .m.on{color:var(--chart-3)}
+  .models-mini .m.free{color:var(--warning)}
+
+  /* ---- models ---- */
+  .mprov{margin-bottom:20px}
+  .mprovhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+  .mprovhead .t{font-size:15px;font-weight:700}
+  .mprovhead .sub{color:var(--muted);font-size:var(--fs-small)}
+  .mlist{border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden}
+  .mrow{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--rule);
+    background:var(--surface);flex-wrap:wrap}
+  .mrow:last-child{border-bottom:none}
+  .mrow:hover{background:var(--raised)}
+  .mname{font-size:var(--fs-body);color:var(--text);flex:1;min-width:160px;word-break:break-all}
+  .mctx{color:var(--muted);font-size:var(--fs-small);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .msrc{font-size:var(--fs-small);padding:2px 7px;border-radius:10px}
+  .msrc.validated{color:var(--pill-positive-ink);background:var(--pill-positive-bg)}
+  .msrc.api{color:var(--chart-3);background:rgba(29,95,191,.06)}
+  .msrc.catalog{color:var(--muted);background:var(--pill-neutral-bg)}
+  .mkeys{color:var(--muted);font-size:var(--fs-small);white-space:nowrap}
+
+  /* ---- playground ---- */
+  .pg{display:grid;grid-template-columns:300px 1fr;gap:16px}
+  .pg form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px;align-self:start}
+  .field{margin-bottom:12px}
+  .field label{display:block;color:var(--muted);font-size:var(--fs-small);font-weight:500;margin-bottom:5px}
+  .field input,.field select,.field textarea{width:100%}
+  .field textarea{resize:vertical;min-height:64px}
+  .field .hint{color:var(--subtle);font-size:var(--fs-small);margin-top:4px}
+  .pg .out{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);display:flex;flex-direction:column;min-height:320px}
+  .pg .outhead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--raised)}
+  .pg .outhead .statline{font-size:var(--fs-small);color:var(--muted);flex:1}
+  .pill{font-size:var(--fs-small);padding:2px 8px;border-radius:10px}
+  .pill.ok{color:var(--pill-positive-ink);background:var(--pill-positive-bg)}
+  .pill.err{color:var(--pill-negative-ink);background:var(--pill-negative-bg)}
+  .pill.opaque{color:var(--pill-warning-ink);background:var(--pill-warning-bg)}
+  .pill.busy{color:var(--chart-3);background:rgba(29,95,191,.06)}
+  .pg .msg{padding:14px;white-space:pre-wrap;word-break:break-word;font-size:var(--fs-body);flex:1}
+  .pg .msg.idle{color:var(--muted)}
+  .pg .usage{padding:8px 12px;border-top:1px solid var(--border);font-size:var(--fs-small);color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+  .pg .usage b{color:var(--text);font-weight:400}
+  .errbox{padding:14px;color:var(--negative);font-size:var(--fs-body);white-space:pre-wrap;word-break:break-word}
+  .opaqbox{padding:14px;font-size:var(--fs-body);color:var(--warning)}
+  .pg .hintline{padding:8px 14px;border-top:1px solid var(--border);font-size:var(--fs-small);color:var(--muted)}
+  .pg .hintline b{color:var(--text);font-weight:400}
+  .pg .hintline.warn{color:var(--warning)}
+  .pg .hintline.ok{color:var(--positive)}
+  .pglog{margin-top:16px}
+  .pglog .panehead .lbl{cursor:pointer}
+  .logentry{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--rule);
+    background:var(--surface);font-size:var(--fs-body);cursor:pointer;flex-wrap:wrap}
+  .logentry:last-child{border-bottom:none;border-radius:0 0 var(--radius-card) var(--radius-card)}
+  .logentry:hover{background:var(--raised)}
+  .logentry .lt{color:var(--subtle);font-size:var(--fs-small)}
+  .logentry .lm{color:var(--text);flex:1;min-width:180px;word-break:break-all}
+  .logentry .lu{color:var(--muted);font-size:var(--fs-small);font-variant-numeric:tabular-nums}
+  .raw{background:var(--raised);border:1px solid var(--border);border-radius:var(--radius-control);padding:10px;margin:10px 14px 14px;
+    max-height:260px;overflow:auto;font-size:var(--fs-small);color:var(--muted);white-space:pre-wrap;word-break:break-word;font-family:var(--mono)}
+
+  /* ---- toast ---- */
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);
+    background:var(--surface);border:1px solid var(--text);color:var(--text);
+    padding:9px 18px;border-radius:var(--radius-control);font-size:var(--fs-small);
+    opacity:0;pointer-events:none;transition:all .2s ease;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:var(--fs-small);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+
+  @media(max-width:760px){
+    .frame{flex-direction:column}
+    .sidebar{width:100%;padding:12px 0}
+    .sidebar .nav{flex-direction:row;overflow-x:auto}
+    .sidebar .nav button.on{background:var(--raised)}
+    .strip{grid-template-columns:repeat(2,1fr)}
+    .pg{grid-template-columns:1fr}
+    .cell-key{max-width:200px}
+    body{font-size:13px}
+    .stat .v{font-size:22px}
+  }
+  @media(max-width:480px){
+    .strip{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <aside class="sidebar">
+    <div class="logo">ai-key-auditor</div>
+    <nav class="nav" id="nav">
+      <button data-sec="keys" class="on"><span class="n">01</span>Keys</button>
+      <button data-sec="providers"><span class="n">02</span>Providers</button>
+      <button data-sec="models"><span class="n">03</span>Models</button>
+      <button data-sec="playground"><span class="n">04</span>Playground</button>
+    </nav>
+    <div class="foot">
+      <div id="ver"></div>
+      <div id="pathline"></div>
+    </div>
+  </aside>
+  <main class="sheet">
+    <div class="strip" id="strip"></div>
+
+    <!-- ============================ KEYS ============================ -->
+    <section id="sec-keys" class="on">
+      <h2 class="sec"><span class="pr">#</span> Key inventory</h2>
+      <p class="secdesc">Every extracted key, its live validation result, and computed value. Click a column header to sort. Click a key to copy it.</p>
+      <div class="panel">
+        <div class="panehead">
+          <span class="lbl">Filter</span>
+          <input type="text" id="kq" placeholder="search key / provider / source…" style="min-width:220px" />
+          <select id="kprov"><option value="">all providers</option></select>
+          <select id="kstatus">
+            <option value="">all status</option>
+            <option value="valid">valid</option>
+            <option value="invalid">invalid</option>
+            <option value="rate_limited">rate-limited</option>
+            <option value="unknown">unknown</option>
+            <option value="error">error</option>
+          </select>
+          <label class="ctl kfree-lab" title="Valid keys that carry a free-tier quota (usable for free models even at $0/negative balance)">
+            <input type="checkbox" id="kfree" /> free tier <span class="n" id="kfree-n"></span>
+          </label>
+          <label class="ctl kfree-lab" title="Quick-check OK on a free model — run ▶ quick-check first. Exactly the keys that can serve free models right now.">
+            <input type="checkbox" id="kqokfree" /> live OK ·free <span class="n" id="kqokfree-n"></span>
+          </label>
+          <span class="grow"></span>
+          <button class="btn ghost sm" id="ktxt" title="Export the currently filtered keys, one per line">↓ TXT</button>
+          <select id="qcmode" title="quick-check scope">
+            <option value="provider" selected>first valid / provider</option>
+            <option value="all">all visible keys</option>
+          </select>
+          <button class="btn pri sm" id="qcrun" title="16-token smoke test, 3 concurrent, prefers free models">▶ quick-check</button>
+          <button class="btn ghost sm" id="qcstop" style="display:none" title="abort in-flight checks">■ stop</button>
+          <button class="btn ghost sm" id="kcsv">↓ CSV</button>
+          <button class="btn ghost sm" id="kjson">↓ JSON</button>
+          <button class="btn ghost sm kfree-exp" id="kcsvfree" title="Export only valid free-tier keys (CSV)">↓ CSV ·free</button>
+          <button class="btn ghost sm kfree-exp" id="kjsonfree" title="Export only valid free-tier keys (JSON)">↓ JSON ·free</button>
+          <button class="btn ghost sm kfree-exp" id="ktxtlive" title="Export keys with a live quick-check OK on a free model, one per line">↓ TXT ·live-free</button>
+        </div>
+        <div class="tblwrap">
+          <table>
+            <thead><tr id="khead">
+              <th data-sort="provider">Provider</th>
+              <th data-sort="key">Key <span style="color:var(--subtle);font-size:var(--fs-small);font-weight:400">(click to copy)</span></th>
+              <th data-sort="status">Status</th>
+              <th data-sort="balance" class="num">Balance</th>
+              <th data-sort="value" class="num">Value</th>
+              <th data-sort="risk">Risk</th>
+              <th>Source</th>
+              <th title="live quick-check (16-token smoke test, run per row or in batch)">LIVE</th>
+            </tr></thead>
+            <tbody id="kbody"></tbody>
+          </table>
+        </div>
+        <div class="panehead" id="kfoot"></div>
+      </div>
+    </section>
+
+    <!-- ========================= PROVIDERS ========================= -->
+    <section id="sec-providers">
+      <h2 class="sec"><span class="pr">#</span> Providers</h2>
+      <p class="secdesc">Aggregate position per provider — net cash, spendable balance, and reachable models.</p>
+      <div class="panehead" style="margin-bottom:12px">
+        <span class="lbl">Filter</span>
+        <select id="pfree" class="pfilter">
+          <option value="">all providers</option>
+          <option value="free">free tier available</option>
+          <option value="paid">paid only</option>
+        </select>
+        <span class="grow"></span>
+        <span class="lbl" id="pfree-count" style="color:var(--subtle)"></span>
+      </div>
+      <h3 class="sec" id="providers-free-section" style="margin-top:0;margin-bottom:8px;color:var(--warning);display:none">Free tier available</h3>
+      <div class="pgrid" id="pgrid-free"></div>
+      <h3 class="sec" id="providers-paid-section" style="margin-top:24px;margin-bottom:8px;color:var(--muted);display:none">Paid only</h3>
+      <div class="pgrid" id="pgrid-paid"></div>
+    </section>
+
+    <!-- =========================== MODELS ========================== -->
+    <section id="sec-models">
+      <h2 class="sec"><span class="pr">#</span> Model catalog</h2>
+      <p class="secdesc">Models per provider. <b>validated</b> = your key confirmed access; <b>api</b> = loaded live from the provider; <b>catalog</b> = known default. Use "load live" to refresh from the provider API.</p>
+      <div id="models"></div>
+    </section>
+
+    <!-- ========================= PLAYGROUND ======================== -->
+    <section id="sec-playground">
+      <h2 class="sec"><span class="pr">#</span> Playground</h2>
+      <p class="secdesc">Send a real request with one of your keys to confirm it actually works end-to-end. Requests go straight to the provider from this browser.</p>
+      <div class="pg">
+        <form id="pgform" autocomplete="off">
+          <div class="field">
+            <label>Provider</label>
+            <select id="pg-prov"></select>
+          </div>
+          <div class="field">
+            <label>API key</label>
+            <select id="pg-key"></select>
+            <button type="button" class="btn sm ghost" id="pg-copykey" style="margin-top:6px;width:100%" title="copy the full unmasked key">⧉ copy key</button>
+            <div class="hint">valid keys first — balance shown in the label; invalid keys marked (status)</div>
+          </div>
+          <div class="field">
+            <label>Model</label>
+            <select id="pg-model"></select>
+            <input type="text" id="pg-model-f" placeholder="filter models…" style="margin-top:6px" />
+            <label class="ctl" style="margin-top:7px" title="Only models in the provider's free tier — safe on $0-balance keys">
+              <input type="checkbox" id="pg-freeonly" style="accent-color:var(--warning);margin:0 5px 0 0" /> free models only
+            </label>
+            <div class="hintline" id="pg-hint" style="border-top:none;padding:8px 0 0">free-tier models are listed first — safe to test on $0-balance keys</div>
+          </div>
+          <div class="field">
+            <label>System prompt</label>
+            <textarea id="pg-system" rows="2" placeholder="optional"></textarea>
+          </div>
+          <div class="field">
+            <label>Prompt</label>
+            <textarea id="pg-prompt" rows="4">Say hello in one short sentence.</textarea>
+          </div>
+          <div style="display:flex;gap:10px">
+            <div class="field" style="flex:1;margin-bottom:0">
+              <label>Temperature</label>
+              <input type="text" id="pg-temp" value="0.2" />
+            </div>
+            <div class="field" style="flex:1;margin-bottom:0">
+              <label>Max tokens</label>
+              <input type="text" id="pg-max" value="128" />
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:14px">
+            <button type="submit" class="btn pri grow" id="pg-send" title="Ctrl/⌘+Enter">▶ send</button>
+            <button type="button" class="btn ghost" id="pg-quick" title="16-token smoke test (Ctrl/⌘+Enter in the prompt box)">quick test</button>
+          </div>
+          <button type="button" class="btn danger ghost sm" id="pg-abort" style="margin-top:8px;width:100%;display:none">■ abort</button>
+        </form>
+        <div class="out">
+          <div class="outhead">
+            <span class="pill ok" id="pg-pill" style="display:none">OK</span>
+            <span class="statline" id="pg-stat">ready</span>
+            <button class="btn sm ghost" id="pg-copyresp" title="copy the current response">⧉ copy</button>
+            <button class="btn sm ghost" id="pg-raw" title="show raw response JSON">raw json</button>
+          </div>
+          <div class="msg idle" id="pg-msg">// response will appear here</div>
+          <div class="usage" id="pg-usage" style="display:none"></div>
+        </div>
+        <div class="panel pglog">
+          <div class="panehead">
+            <span class="lbl" id="pglog-lbl" title="click to collapse/expand">Request log <span id="pglog-n" style="color:var(--subtle)">· 0</span></span>
+            <span class="grow"></span>
+            <span style="color:var(--subtle);font-size:var(--fs-small)">click an entry to view it again</span>
+            <button class="btn sm ghost" id="pglog-clear">clear</button>
+          </div>
+          <div id="pglog-list" style="display:none"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="foot">
+      <span>ai-key-auditor · single-file report · keys stored only in this file</span>
+      <span id="genstamp"></span>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="ak-data" type="application/json">__DATA_JSON__</script>
+<script>
+__AK_CORE__
+</script>
+<script>
+(function(){
+  "use strict";
+  var AK=window.AK;
+
+  /* ---------- tiny helpers ---------- */
+  function el(id){return document.getElementById(id);}
+  function toast(msg){
+    var t=el("toast"); t.textContent=msg; t.classList.add("show");
+    clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove("show");},1600);
+  }
+  function money(n){return AK.money(n);}
+  function statusTag(s){return '<span class="tag '+AK.esc(s)+'">'+AK.esc(s)+'</span>';}
+  function riskTag(r){return '<span class="rsk '+AK.esc(r||"unknown")+'">'+AK.esc(r||"unknown")+'</span>';}
+
+  /* ---------- header ---------- */
+  (function(){
+    var d=AK.DATA;
+    el("ver").textContent=(d.tool||"")+"  ·  "+(d.generatedAt?d.generatedAt.replace("T"," ").slice(0,19):"");
+    var inp=d.input||{};
+    el("pathline").innerHTML='<b>input</b> '+(inp.type||"")+'  '+AK.esc(inp.path||"");
+    el("genstamp").textContent="";
+  })();
+
+  /* ---------- stat strip ---------- */
+  (function(){
+    var s=AK.stats;
+    var freeN=AK.freeTierKeys().length;
+    var items=[
+      {k:"Keys", v:s.keys, sub:s.valid+" valid / "+s.invalid+" invalid", cls:"", icon:"red", emoji:"🔑"},
+      {k:"Valid", v:s.valid, sub:freeN+" free tier · "+s.rateLimited+" rate-limited", cls:"pos", icon:"green", emoji:"✅"},
+      {k:"Invalid", v:s.invalid, sub:s.unknown+" unknown", cls:"", icon:"red", emoji:"❌"},
+      {k:"Free-ready", v:s.freeReady, sub:"valid keys serving free models now", cls:s.freeReady>0?"pos":"", icon:"blue", emoji:"🆓"},
+      {k:"Usable cash", v:money(s.usableUsd), sub:s.usableKeys+" key(s) spendable", cls:(s.usableUsd>0?"pos":""), icon:"blue", emoji:"💰"},
+      {k:"Providers", v:AK.providers.length, sub:"in this audit", cls:"", icon:"blue", emoji:"🧭"}
+    ];
+    var h="";
+    items.forEach(function(it){
+      h+='<div class="stat'+(it.alert?" alert":"")+'"><div><div class="k">'+it.k+'</div>'+
+         '<div class="v '+it.cls+'">'+it.v+'</div><div class="sub">'+it.sub+'</div></div>'+
+         '<div class="stat-icon '+it.icon+'">'+it.emoji+'</div></div>';
+    });
+    el("strip").innerHTML=h;
+  })();
+
+  /* ---------- nav ---------- */
+  function switchSec(name){
+    document.querySelectorAll("#nav button").forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-sec")===name);
+    });
+    ["keys","providers","models","playground"].forEach(function(n){
+      el("sec-"+n).classList.toggle("on", n===name);
+    });
+    if(name==="playground") initPlayground();
+    if(name==="providers") renderProviders();
+  }
+  el("nav").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-sec]"); if(!b)return;
+    switchSec(b.getAttribute("data-sec"));
+  });
+
+  /* ============================ KEYS ============================ */
+  var kstate={q:"",prov:"",status:"",free:false,liveok:false,sort:"provider",dir:1,open:{},foundAll:{}};
+  (function(){
+    var sel=el("kprov");
+    AK.providersInData().forEach(function(p){
+      var o=document.createElement("option"); o.value=p; o.textContent=AK.providerName(p);
+      sel.appendChild(o);
+    });
+    el("kfree-n").textContent="("+AK.freeTierKeys().length+")";
+  })();
+  el("kq").addEventListener("input",function(){kstate.q=this.value.toLowerCase();renderKeys();});
+  el("kprov").addEventListener("change",function(){kstate.prov=this.value;renderKeys();});
+  el("kstatus").addEventListener("change",function(){kstate.status=this.value;renderKeys();});
+  el("kfree").addEventListener("change",function(){
+    kstate.free=this.checked;
+    this.closest("label").classList.toggle("on",this.checked);
+    renderKeys();
+  });
+  el("kqokfree").addEventListener("change",function(){
+    kstate.liveok=this.checked;
+    this.closest("label").classList.toggle("on",this.checked);
+    renderKeys();
+  });
+  el("khead").addEventListener("click",function(e){
+    var th=e.target.closest("th[data-sort]"); if(!th)return;
+    var f=th.getAttribute("data-sort");
+    if(kstate.sort===f)kstate.dir*=-1; else {kstate.sort=f;kstate.dir=1;}
+    renderKeys();
+  });
+  el("kcsv").addEventListener("click",function(){AK.exportKeysCsv(currentKeys());toast("exported CSV");});
+  el("kjson").addEventListener("click",function(){AK.exportKeysJson(currentKeys());toast("exported JSON");});
+  el("kcsvfree").addEventListener("click",function(){
+    var list=AK.freeTierKeys(); if(!list.length){toast("no free-tier keys in this audit");return;}
+    AK.exportKeysCsv(list);toast("exported " + list.length + " free-tier key(s) → CSV");
+  });
+  el("kjsonfree").addEventListener("click",function(){
+    var list=AK.freeTierKeys(); if(!list.length){toast("no free-tier keys in this audit");return;}
+    AK.exportKeysJson(list);toast("exported " + list.length + " free-tier key(s) → JSON");
+  });
+  el("ktxt").addEventListener("click",function(){
+    var list=currentKeys(); if(!list.length){toast("no keys match the current filter");return;}
+    AK.exportKeysTxt(list);toast("exported "+list.length+" key(s) → TXT (one per line)");
+  });
+  el("ktxtlive").addEventListener("click",function(){
+    var list=AK.liveOkFreeKeys(); if(!list.length){toast("no live-OK free-model keys — run ▶ quick-check first");return;}
+    AK.exportKeysTxt(list);toast("exported "+list.length+" live-OK free key(s) → TXT");
+  });
+
+  var RISK_RANK={critical:0,high:1,medium:2,low:3,info:4,unknown:5};
+  function currentKeys(){
+    var list=AK.KEYS.slice();
+    if(kstate.free)list=list.filter(function(r){return AK.isFreeTierKey(r);});
+    if(kstate.liveok)list=list.filter(function(r){return AK.liveOkFree(r);});
+    if(kstate.prov)list=list.filter(function(r){return r.provider===kstate.prov;});
+    if(kstate.status)list=list.filter(function(r){return r.status===kstate.status;});
+    if(kstate.q){
+      list=list.filter(function(r){
+        var hay=(r.provider+" "+r.providerName+" "+r.key+" "+(r.headline||"")+" "+AK.srcOf(r)).toLowerCase();
+        return hay.indexOf(kstate.q)!==-1;
+      });
+    }
+    var dir=kstate.dir;
+    list.sort(function(a,b){
+      var f=kstate.sort;
+      if(f==="balance"){var x=(typeof a.balanceUsd==="number"?a.balanceUsd:-Infinity),y=(typeof b.balanceUsd==="number"?b.balanceUsd:-Infinity);return (x-y)*dir;}
+      if(f==="value"){return (AK.valNum(a)-AK.valNum(b))*dir;}
+      if(f==="risk"){return ((RISK_RANK[a.risk]??9) - (RISK_RANK[b.risk]??9))*dir;}
+      if(f==="status"){return String(a.status).localeCompare(String(b.status))*dir;}
+      if(f==="key"){return String(a.key).localeCompare(String(b.key))*dir;}
+      return String(a.provider).localeCompare(String(b.provider))*dir;
+    });
+    return list;
+  }
+  /* ---------- live quick-check ---------- */
+  var liveBusy=new Set(), liveCtrls=new Map(), batchRunning=false;
+  function liveCell(r,idx){
+    if(liveBusy.has(idx))return '<td><span class="livechip busy">···</span></td>';
+    var lc=r.liveCheck;
+    if(lc){
+      var fp=lc.free?" ·free":" ·paid";
+      if(lc.status==="skipped")
+        return '<td title="covered by the first valid key of this provider (batch)"><span class="livechip skip">SKIP</span></td>';
+      if(lc.status==="ok")
+        return '<td title="quick check ok — '+AK.esc(lc.model||"")+(lc.free?" (free model)":" (paid model)")+'"><span class="livechip ok">OK '+lc.ms+'ms'+fp+'</span></td>';
+      if(lc.status==="opaque")
+        return '<td title="opaque response (no CORS headers — key may still be valid): '+AK.esc(lc.errMsg||"")+'"><span class="livechip opaque">opaque</span></td>';
+      return '<td title="quick check failed: '+AK.esc(lc.errMsg||lc.status)+'"><span class="livechip err">ERR '+(lc.httpStatus!=null?lc.httpStatus:"")+fp+'</span></td>';
+    }
+    var pm=AK.pickCheckModel(r.provider);
+    var isFree=pm.free;
+    return '<td><button class="qcb '+(isFree?"pri":"")+'" data-qc="'+idx+'" title="quick check: 16-token smoke test on '+(pm.model?AK.esc(pm.model)+(pm.free?" (free)":" (paid)"):"no model available")+'">▶</button></td>';
+  }
+  function startCheck(idx){
+    if(liveBusy.has(idx))return;
+    var r=AK.KEYS[idx];
+    var ctrl=new AbortController();
+    liveBusy.add(idx); liveCtrls.set(idx,ctrl);
+    renderKeys();
+    AK.quickCheckKey(r,ctrl).then(function(lc){
+      liveBusy.delete(idx); liveCtrls.delete(idx);
+      if(lc.status==="aborted")r.liveCheck=null;
+      renderKeys();
+    });
+  }
+  function setBatchUI(on){
+    el("qcrun").disabled=on;
+    el("qcstop").style.display=on?"":  "none";
+  }
+  function runBatch(){
+    if(batchRunning)return;
+    var mode=el("qcmode").value;
+    var list=currentKeys();
+    if(!list.length){toast("nothing to check");return;}
+    var byProv={}, queue=[], skipped=0;
+    list.forEach(function(r){(byProv[r.provider]=byProv[r.provider]||[]).push(r);});
+    if(mode==="provider"){
+      Object.keys(byProv).forEach(function(p){
+        var rows=byProv[p];
+        var first=null; for(var i=0;i<rows.length;i++){if(rows[i].status==="valid"){first=rows[i];break;}}
+        if(!first)first=rows[0];
+        rows.forEach(function(r){
+          if(r===first)queue.push(r);
+          else {r.liveCheck={ok:null,status:"skipped",ts:Date.now()};skipped++;}
+        });
+      });
+    } else {
+      queue=list;
+    }
+    if(!queue.length){renderKeys();toast("nothing to check");return;}
+    batchRunning=true; setBatchUI(true);
+    var i=0, active=0, doneN=0, rl=0, t0=Date.now();
+    function next(){
+      while(active<3 && i<queue.length){
+        (function(r){
+          var idx=AK.KEYS.indexOf(r);
+          var ctrl=new AbortController();
+          liveBusy.add(idx); liveCtrls.set(idx,ctrl); active++;
+          AK.quickCheckKey(r,ctrl).then(function(lc){
+            liveBusy.delete(idx); liveCtrls.delete(idx); active--;
+            if(lc.status==="aborted")r.liveCheck=null;
+            if((lc.httpStatus===429)||(String(lc.errMsg||"").toLowerCase().indexOf("rate")>=0))rl++;
+            doneN++;
+            if(doneN===queue.length){
+              batchRunning=false; setBatchUI(false);
+              renderKeys();
+              toast("quick-check done: "+queue.length+" checked in "+Math.round((Date.now()-t0)/1000)+"s"+(rl?" · "+rl+" rate-limited":"")+(skipped?" · "+skipped+" skipped":"")+(rl?"":""));
+            } else {
+              renderKeys();
+              next();
+            }
+          });
+        })(queue[i]); i++;
+      }
+    }
+    next();
+  }
+  function stopBatch(){
+    liveCtrls.forEach(function(c){try{c.abort();}catch(e){}});
+    if(!batchRunning)toast("abort requested");
+  }
+  el("qcrun").addEventListener("click",runBatch);
+  el("qcstop").addEventListener("click",stopBatch);
+
+  function renderKeys(){
+    var list=currentKeys();
+    var h="";
+    if(!list.length){
+      h='<tr><td colspan="8" class="empty"><div class="big">∅</div>no keys match the current filter</td></tr>';
+    } else {
+      list.forEach(function(r){
+        var idx=AK.KEYS.indexOf(r);
+        var bal=(typeof r.balanceUsd==="number")?'<span class="num '+(r.balanceUsd<0?"neg":"pos")+'">'+money(r.balanceUsd)+'</span>':'<span class="num" style="color:var(--subtle)">—</span>';
+        var est=AK.valNum(r);
+        var val=est!=null?'<span class="num">'+money(est)+'</span>':'<span class="num" style="color:var(--subtle)">—</span>';
+        var src=r.sources&&r.sources[0];
+        var srcHtml=src?'<span class="src">'+AK.esc(AK.baseName(src.file))+(src.line?' <span class="hl">:'+AK.esc(src.line)+'</span>':'')+'</span>':'<span class="src">—</span>';
+        var open=kstate.open[idx];
+        var isFreeTier=AK.isFreeTierKey(r);
+        var freeBadge=isFreeTier?' <span class="freeb">free</span>':'';
+        h+='<tr data-idx="'+idx+'" tabindex="0">'+
+          '<td><span class="toggle">'+(open?"▾":"▸")+'</span> <span class="prov">'+AK.esc(r.providerName)+'</span></td>'+
+          '<td class="cell-key"><span class="key-text" data-copy="'+AK.esc(r.key)+'" title="click to copy">'+AK.esc(r.key)+'</span>'+freeBadge+
+            '<button class="cpb" data-copy="'+AK.esc(r.key)+'" title="copy key">⧉</button></td>'+
+          '<td>'+statusTag(r.status)+'</td>'+
+          '<td>'+bal+'</td>'+
+          '<td>'+val+'</td>'+
+          '<td>'+riskTag(r.risk)+'</td>'+
+          '<td>'+srcHtml+'</td>'+
+          liveCell(r,idx)+
+          '</tr>';
+        if(open) h+=detailRow(r,idx);
+      });
+    }
+    el("kbody").innerHTML=h;
+    if(kstate.focusIdx!=null){
+      var t=el("kbody").querySelector('tr[data-idx="'+kstate.focusIdx+'"]');
+      if(t)t.focus();
+      kstate.focusIdx=null;
+    }
+    el("kqokfree-n").textContent="("+AK.liveOkFreeKeys().length+")";
+    var foot='<span class="lbl">'+list.length+' of '+AK.KEYS.length+' keys</span>';
+    if(kstate.free)foot+='  <span style="color:var(--control)">· free-tier only — ↓ CSV ·free / ↓ JSON ·free export exactly this set</span>';
+    if(kstate.liveok)foot+='  <span style="color:var(--positive)">· live OK on free model — ↓ TXT ·live-free exports exactly this set</span>';
+    el("kfoot").innerHTML=foot;
+    document.querySelectorAll("#khead th").forEach(function(th){
+      var f=th.getAttribute("data-sort");
+      var a=th.querySelector(".arrow");
+      if(!a){a=document.createElement("span");a.className="arrow";th.appendChild(a);}
+      a.textContent=(kstate.sort===f)?(kstate.dir>0?"▲":"▼"):"";
+    });
+    document.querySelectorAll(".key-text").forEach(function(span){
+      span.addEventListener("click",function(e){
+        e.stopPropagation();
+        var key=this.getAttribute("data-copy");
+        AK.copy(key).then(function(){
+          this.classList.add("copied");
+          var self=this;
+          setTimeout(function(){self.classList.remove("copied");},800);
+          toast("key copied");
+        }.bind(this));
+      });
+    });
+  }
+  function detailRow(r,idx){
+    var v=r.value||{};
+    var d=r.detail||{};
+    var h='<tr class="detail"><td colspan="8"><div class="dgrid">';
+    if(r.sources&&r.sources.length){
+      var showAll=!!kstate.foundAll[idx];
+      var shown=showAll?r.sources:r.sources.slice(0,3);
+      h+='<div><h4>'+(r.sources.length>1?"Found in ("+r.sources.length+")":"Found in")+'</h4>'+
+        shown.map(function(s){
+          var full=(s.file||"—")+(s.line?":"+s.line:"");
+          return '<div class="foundin"><span class="fp">'+AK.esc(full)+'</span><button class="cpb" data-copy="'+AK.esc(full)+'" data-kind="path" title="copy path">⧉</button></div>';
+        }).join("")+
+        (r.sources.length>3?'<button class="morebtn" data-foundall="'+idx+'">'+(showAll?"show fewer":"show all "+r.sources.length+" files")+'</button>':'')+
+        '</div>';
+    }
+    h+='<div><h4>Valuation</h4>'+
+      kv("cash","$"+(v.cashUsd!=null?v.cashUsd.toFixed(2):"—"))+
+      kv("estimated","$"+(v.estimatedUsd!=null?v.estimatedUsd.toFixed(2):"—"))+
+      kv("basis",v.basis||"—")+
+      (v.freeTier?kv("free tier",v.freeTier):"")+
+      (v.notes&&v.notes.length?'<div style="margin-top:6px;font-size:var(--fs-small);color:var(--muted)">'+v.notes.map(function(n){return "• "+AK.esc(n);}).join("<br>")+'</div>':"")+'</div>';
+    if(d.models&&d.models.length){
+      h+='<div><h4>Models ('+d.models.length+')</h4><div style="font-size:var(--fs-body);color:var(--muted);word-break:break-word">'+
+        d.models.map(function(m){return AK.esc(m);}).join(" · ")+'</div></div>';
+    }
+    if(d.totalCreditsUsd!=null||d.totalUsageUsd!=null){
+      h+='<div><h4>Credits</h4>'+
+        (d.usageUsd!=null?kv("key usage","$"+d.usageUsd.toFixed(2)):"")+
+        (d.totalCreditsUsd!=null?kv("total credits","$"+d.totalCreditsUsd.toFixed(2)):"")+
+        (d.totalUsageUsd!=null?kv("total usage","$"+d.totalUsageUsd.toFixed(2)):"")+
+        (d.limitUsd!=null?kv("limit","$"+d.limitUsd.toFixed(2)):"")+'</div>';
+    }
+    if(r.endpoints&&r.endpoints.length){
+      h+='<div><h4>Endpoints</h4><div class="endpoints">'+r.endpoints.map(function(e){
+        var cls=e.ok?"ok":"err";
+        return '<div class="ep"><span class="st '+cls+'">'+(e.ok?"●":"○")+'</span><span>'+AK.esc(e.name)+'</span><span style="color:var(--control);margin-left:auto">'+AK.esc(e.status||"")+(e.ms!=null?" · "+e.ms+"ms":"")+'</span></div>';
+      }).join("")+'</div></div>';
+    }
+    h+='</div>';
+    if(r.raw&&Object.keys(r.raw).length){
+      h+='<h4 style="margin:14px 0 8px;font-size:var(--fs-small);font-weight:500;color:var(--muted)">Raw response</h4>'+
+         '<pre class="pre">'+AK.esc(JSON.stringify(r.raw,null,2))+'</pre>';
+    }
+    h+='</td></tr>';
+    return h;
+  }
+  function kv(k,v){return '<div class="kv"><span>'+AK.esc(k)+'</span><b>'+AK.esc(v)+'</b></div>';}
+  el("kbody").addEventListener("keydown",function(e){
+    if(e.key!=="Enter"&&e.key!==" ")return;
+    var tr=e.target.closest("tr[data-idx]"); if(!tr||e.target!==tr)return;
+    e.preventDefault();
+    var idx=+tr.getAttribute("data-idx");
+    kstate.open[idx]=!kstate.open[idx];
+    kstate.focusIdx=idx;
+    renderKeys();
+  });
+  el("kbody").addEventListener("click",function(e){
+    var cp=e.target.closest("[data-copy]");
+    if(cp){e.stopPropagation();AK.copy(cp.getAttribute("data-copy")).then(function(){cp.classList.add("did");setTimeout(function(){cp.classList.remove("did");},900);toast(cp.getAttribute("data-kind")==="path"?"path copied":"key copied");});return;}
+    var fa=e.target.closest("[data-foundall]");
+    if(fa){e.stopPropagation();var fi=+fa.getAttribute("data-foundall");kstate.foundAll[fi]=!kstate.foundAll[fi];renderKeys();return;}
+    var qc=e.target.closest("[data-qc]");
+    if(qc){e.stopPropagation();startCheck(+qc.getAttribute("data-qc"));return;}
+    var tr=e.target.closest("tr[data-idx]");
+    if(tr){var idx=+tr.getAttribute("data-idx");kstate.open[idx]=!kstate.open[idx];renderKeys();}
+  });
+  renderKeys();
+
+  /* ========================= PROVIDERS ========================= */
+  var pstate={filter:""};
+  function renderProviders(){
+    var filter=pstate.filter;
+    var hFree="", hPaid="";
+    var shownFree=0, shownPaid=0;
+    AK.providers.forEach(function(p){
+      var hasFree=p.freeTierKeys>0 || (p.cfg && p.cfg.freeModels && p.cfg.freeModels.length>0);
+      if(filter==="free" && !hasFree) return;
+      if(filter==="paid" && hasFree) return;
+      var bar=p.usableUsd>0?"var(--positive)":(p.netUsd<0?"var(--negative)":"var(--control)");
+      var modelsHtml="";
+      if(p.models.length){
+        var mm=p.models.slice(0,12).map(function(m){
+          var isFree=(p.cfg && p.cfg.freeModels && p.cfg.freeModels.indexOf(m)!==-1);
+          return '<span class="m '+(isFree?"free on":"on")+'">'+AK.esc(m)+'</span>';
+        }).join("");
+        if(p.models.length>12)mm+='<span class="m">+'+(p.models.length-12)+' more</span>';
+        modelsHtml='<div class="models-mini">'+mm+'</div>';
+      }
+      var hasFreeBadge=p.freeTierKeys>0 || (p.cfg && p.cfg.freeModels && p.cfg.freeModels.length>0);
+      var card='<div class="pcard '+(hasFreeBadge?"has-free":"")+'"><div class="bar" style="background:'+bar+'"></div>'+
+        '<div class="pname">'+AK.esc(p.name)+'</div><div class="pid">'+AK.esc(p.id)+'</div>'+
+        '<div class="pstats">'+
+          '<div class="b"><div class="n">'+p.valid+'</div><div class="l">valid</div></div>'+
+          '<div class="b"><div class="n" style="color:'+(p.invalid?'var(--negative)':'var(--control)')+'">'+p.invalid+'</div><div class="l">invalid</div></div>'+
+          '<div class="b"><div class="n">'+p.total+'</div><div class="l">keys</div></div>'+
+        '</div>'+
+        '<div class="fin"><span>net</span><span class="v '+(p.netUsd<0?"neg":(p.netUsd>0?"pos":""))+'">'+money(p.netUsd)+'</span></div>'+
+        '<div class="fin"><span>usable cash</span><span class="v '+(p.usableUsd>0?"pos":"")+'">'+money(p.usableUsd)+'</span></div>'+
+        (p.freeTierKeys?'<div class="fin" style="margin-top:0"><span>free-tier keys</span><span class="v" style="color:var(--warning)">'+p.freeTierKeys+'</span></div>':'')+
+        (p.freeTier?'<div class="badge-free">free tier: '+AK.esc(p.freeTier)+'</div>':'')+
+        modelsHtml+'</div>';
+      if(hasFree){
+        hFree+=card;
+        shownFree++;
+      } else {
+        hPaid+=card;
+        shownPaid++;
+      }
+    });
+    el("pgrid-free").innerHTML=hFree;
+    el("pgrid-paid").innerHTML=hPaid;
+    var freeSec=el("providers-free-section"), paidSec=el("providers-paid-section");
+    freeSec.style.display=shownFree>0?"block":"none";
+    paidSec.style.display=shownPaid>0?"block":"none";
+    el("pfree-count").textContent=(shownFree+shownPaid)+" of "+AK.providers.length+" providers";
+  }
+  el("pfree").addEventListener("change",function(){
+    pstate.filter=this.value;
+    renderProviders();
+  });
+
+  /* =========================== MODELS ========================== */
+  function renderModels(){
+    var h="";
+    AK.providers.forEach(function(p){
+      var rows=AK.modelRows().filter(function(m){return m.provider===p.id;});
+      h+='<div class="mprov">'+
+        '<div class="mprovhead"><span class="t">'+AK.esc(p.name)+'</span>'+
+        '<span class="sub">'+rows.length+' models</span>'+
+        '<button class="btn sm ghost" data-load="'+AK.esc(p.id)+'">↻ load live</button>'+
+        '<button class="btn sm ghost" data-mlink="'+AK.esc(p.id)+'">open in playground</button></div>'+
+        '<div class="mlist" id="mlist-'+AK.esc(p.id)+'">'+modelRowsHtml(rows)+'</div>'+
+        '</div>';
+    });
+    el("models").innerHTML=h;
+  }
+  function modelRowsHtml(rows){
+    if(!rows.length)return '<div class="mrow" style="color:var(--muted)">no models — try "load live"</div>';
+    return rows.map(function(m){
+      return '<div class="mrow">'+
+        '<span class="mname">'+AK.esc(m.model)+(m.free?'<span class="freeb">free</span>':'')+'</span>'+
+        (m.ctx?'<span class="mctx">'+AK.esc(m.ctx)+' ctx</span>':'')+
+        (m.keys?'<span class="mkeys">'+m.keys+' key(s)</span>':'')+
+        '<span class="msrc '+m.source+'">'+m.source+'</span>'+
+        '<button class="btn sm ghost" data-test="'+AK.esc(m.provider)+'|'+AK.esc(m.model)+'">▶ test</button>'+
+        '</div>';
+    }).join("");
+  }
+  el("models").addEventListener("click",function(e){
+    var lb=e.target.closest("[data-load]");
+    if(lb){
+      var id=lb.getAttribute("data-load");
+      lb.textContent="loading…"; lb.disabled=true;
+      AK.loadLive(id).then(function(n){
+        toast(AK.providerName(id)+" loaded "+n+" models");
+        var list=el("mlist-"+id); if(list)list.innerHTML=modelRowsHtml(AK.modelRows().filter(function(m){return m.provider===id;}));
+      }).catch(function(err){
+        toast("load failed: "+(err.message||err));
+      }).finally(function(){lb.textContent="↻ load live";lb.disabled=false;});
+      return;
+    }
+    var tl=e.target.closest("[data-test]");
+    if(tl){
+      var parts=tl.getAttribute("data-test").split("|");
+      gotoPlayground(parts[0],parts[1]);
+      return;
+    }
+    var ml=e.target.closest("[data-mlink]");
+    if(ml){gotoPlayground(ml.getAttribute("data-mlink"),null);return;}
+  });
+  renderModels();
+
+  /* ========================= PLAYGROUND ======================== */
+  var pgInited=false;
+  var pgLog=[];
+  var pgLogOpen=false;
+  var pgLastRaw=null;
+  var PG_HINT_DEFAULT="free-tier models are listed first — safe to test on $0-balance keys";
+  function renderPgLog(){
+    el("pglog-n").textContent="· "+pgLog.length;
+    if(!pgLog.length){el("pglog-list").innerHTML='<div style="padding:12px 14px;color:var(--control);font-size:var(--fs-body)">no requests yet</div>';return;}
+    el("pglog-list").innerHTML=pgLog.map(function(en,i){
+      var cls=(en.status==="ok")?"ok":((en.status==="opaque")?"opaque":"err");
+      return '<div class="logentry" data-log="'+i+'">'+
+        '<span class="pill '+cls+'" style="padding:1px 7px">'+AK.esc(en.status).toUpperCase()+'</span>'+
+        '<span class="lt">'+AK.esc(en.when)+'</span>'+
+        '<span class="lm">'+AK.esc(en.provider)+' · '+AK.esc(en.model)+'</span>'+
+        '<span class="lu">'+en.ms+'ms'+(en.usage&&en.usage.total_tokens!=null?" · "+en.usage.total_tokens+" tok":"")+(en.httpStatus?" · http "+en.httpStatus:"")+'</span>'+
+        '</div>';
+    }).reverse().join("");
+  }
+  function pushLog(res,provider,model,key){
+    pgLog.unshift({t:new Date().getTime(),when:new Date().toLocaleTimeString(),provider:provider,model:model,key:key,
+      status:res.status,text:res.text||"",usage:res.usage||null,ms:res.ms,raw:res.raw||null,httpStatus:res.httpStatus||null,errMsg:res.errMsg||""});
+    if(pgLog.length>25)pgLog.length=25;
+    if(!pgLogOpen){pgLogOpen=true;el("pglog-list").style.display="block";}
+    renderPgLog();
+  }
+  function initPlayground(){
+    if(pgInited){repop();return;}
+    pgInited=true;
+    var ps=el("pg-prov"),ks=el("pg-key"),ms=el("pg-model"),mf=el("pg-model-f"),fo=el("pg-freeonly");
+    AK.providersInData().forEach(function(p){
+      var o=document.createElement("option");o.value=p;o.textContent=AK.providerName(p);ps.appendChild(o);
+    });
+    function keyLabel(r){
+      var s=AK.mask(r.key);
+      if(r.status!=="valid"){s+=("  ("+r.status+")");return s;}
+      if(typeof r.balanceUsd==="number")s+=("  $"+r.balanceUsd.toFixed(2));
+      return s;
+    }
+    function repopKeys(){
+      var p=ps.value,prev=ks.value;ks.innerHTML="";
+      var recs=AK.KEYS.filter(function(r){return r.provider===p;})
+        .slice()
+        .sort(function(a,b){
+          var av=a.status==="valid"?1:0,bv=b.status==="valid"?1:0;
+          if(av!==bv)return bv-av;
+          var aa=(typeof a.balanceUsd==="number")?a.balanceUsd:-1e12;
+          var bb=(typeof b.balanceUsd==="number")?b.balanceUsd:-1e12;
+          return bb-aa;
+        });
+      recs.forEach(function(r){
+        var o=document.createElement("option");o.value=r.key;o.textContent=keyLabel(r);ks.appendChild(o);
+      });
+      if(prev&&[].some.call(ks.options,function(o){return o.value===prev;}))ks.value=prev;
+      repopModels();
+    }
+    function repopModels(){
+      var p=ps.value,prev=ms.value;
+      var freeSet=AK.freeModelSet(p);
+      var q=(mf.value||"").toLowerCase();
+      ms.innerHTML="";
+      (AK.modelOptions(p)||[]).forEach(function(m){
+        if(fo.checked&&!freeSet[m])return;
+        if(q&&m.toLowerCase().indexOf(q)===-1)return;
+        var o=document.createElement("option");o.value=m;
+        o.textContent=m+(freeSet[m]?"  (free)":"");
+        ms.appendChild(o);
+      });
+      if(prev&&[].some.call(ms.options,function(o){return o.value===prev;}))ms.value=prev;
+      smartHint();
+    }
+    function smartHint(){
+      var h=el("pg-hint");if(!h)return;
+      var p=ps.value,kv=ks.value,mv=ms.value;
+      var rec=AK.KEYS.filter(function(r){return r.provider===p&&r.key===kv;})[0];
+      if(!rec){h.className="hintline";h.textContent=PG_HINT_DEFAULT;return;}
+      var free=(AK.freeModelSet(p)||{})[mv];
+      var bal=(typeof rec.balanceUsd==="number")?rec.balanceUsd:null;
+      if(rec.status!=="valid"){
+        h.className="hintline warn";
+        h.innerHTML="key status <b>"+AK.esc(rec.status)+"</b> — the request will still be sent and may be rejected by the provider";
+        return;
+      }
+      if(bal==null){h.className="hintline";h.textContent=PG_HINT_DEFAULT;return;}
+      if(bal>0){h.className="hintline";h.innerHTML="key balance <b>"+AK.money(bal)+"</b> · "+(free?"free model — no credits needed":"paid model — draws from this balance");return;}
+      if(bal===0){
+        h.className=free?"hintline ok":"hintline warn";
+        h.innerHTML=free?"key balance <b>$0.00</b> · free model — safe, no credits needed":"key balance <b>$0.00</b> · paid model — the provider may reject (402); pick a free model instead";
+        return;
+      }
+      h.className=free?"hintline ok":"hintline warn";
+      h.innerHTML=free?"key overdrawn <b>"+AK.money(bal)+"</b> · free model — safe, no credits needed":"key overdrawn <b>"+AK.money(bal)+"</b> · paid model — will likely fail; pick a free model instead";
+    }
+    ps.addEventListener("change",repopKeys);
+    mf.addEventListener("input",repopModels);
+    fo.addEventListener("change",repopModels);
+    el("pg-key").addEventListener("change",smartHint);
+    el("pg-model").addEventListener("change",smartHint);
+    el("pgform").addEventListener("submit",function(e){e.preventDefault();sendPg(false);});
+    el("pg-quick").addEventListener("click",function(){sendPg(true);});
+    el("pg-abort").addEventListener("click",function(){AK.chat.abort();});
+    el("pg-prompt").addEventListener("keydown",function(e){
+      if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();sendPg(true);}
+    });
+    el("pg-system").addEventListener("keydown",function(e){
+      if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();sendPg(true);}
+    });
+    el("pg-copyresp").addEventListener("click",function(){
+      if(!el("pg-msg").textContent||el("pg-msg").className.indexOf("idle")!==-1){toast("nothing to copy yet");return;}
+      AK.copy(el("pg-msg").textContent).then(function(){toast("response copied");});
+    });
+    el("pg-raw").addEventListener("click",function(){
+      var old=document.querySelector(".pg .raw");if(old)old.remove();
+      if(!pgLastRaw){toast("raw json available after a response");return;}
+      var d=document.createElement("div");d.className="raw";
+      d.textContent=typeof pgLastRaw==="string"?pgLastRaw:JSON.stringify(pgLastRaw,null,2);
+      el("pg-usage").before(d);
+      d.scrollIntoView({block:"nearest"});
+    });
+    el("pglog-lbl").addEventListener("click",function(){
+      pgLogOpen=!pgLogOpen;
+      el("pglog-list").style.display=pgLogOpen?"block":"none";
+      if(pgLogOpen)renderPgLog();
+    });
+    el("pglog-clear").addEventListener("click",function(){pgLog=[];pgLogOpen=false;el("pglog-list").style.display="none";renderPgLog();});
+    el("pglog-list").addEventListener("click",function(e){
+      var row=e.target.closest("[data-log]");if(!row)return;
+      var en=pgLog[+row.getAttribute("data-log")];if(!en)return;
+      var pill=el("pg-pill"),msg=el("pg-msg"),stat=el("pg-stat"),usage=el("pg-usage");
+      pill.style.display="inline-block";
+      pill.className="pill "+(en.status==="ok"?"ok":(en.status==="opaque"?"opaque":"err"));
+      pill.textContent=en.status.toUpperCase();
+      stat.textContent="viewing log · "+en.when;
+      msg.className="msg";msg.textContent=en.text||"(no text)";
+      if(en.usage){
+        var u=en.usage;
+        var routed2=(en.raw&&en.raw.model&&en.raw.model!==en.model)?'<span>routed <b>'+AK.esc(en.raw.model)+'</b></span>':'';
+        usage.style.display="flex";
+        usage.innerHTML='<span>tokens <b>'+(u.total_tokens!=null?u.total_tokens:"?")+'</b></span>'+
+          (u.prompt_tokens!=null?'<span>in <b>'+u.prompt_tokens+'</b></span>':'')+
+          (u.completion_tokens!=null?'<span>out <b>'+u.completion_tokens+'</b></span>':'')+
+          '<span>latency <b>'+en.ms+'ms</b></span>'+routed2;
+      } else {usage.style.display="none";usage.innerHTML="";}
+      pgLastRaw=en.raw||null;
+      toast("showing logged request");
+    });
+    el("pg-copykey").addEventListener("click",function(){
+      var kv=el("pg-key").value;
+      if(!kv){toast("no key selected");return;}
+      AK.copy(kv).then(function(){toast("full key copied");});
+    });
+    repopKeys();
+  }
+  function gotoPlayground(providerId,modelId){
+    switchSec("playground");
+    var ps=el("pg-prov");
+    if(providerId)ps.value=providerId;
+    ps.dispatchEvent(new Event("change"));
+    var ms=el("pg-model");
+    if(modelId&&ms){
+      var ok=false;
+      for(var i=0;i<ms.options.length;i++){if(ms.options[i].value===modelId){ms.selectedIndex=i;ok=true;break;}}
+      if(!ok)ms.value=modelId;
+    }
+  }
+  function sendPg(quick){
+    var provider=el("pg-prov").value;
+    var key=el("pg-key").value;
+    var model=el("pg-model").value;
+    if(!provider||!key||!model){toast("select provider, key and model");return;}
+    var pill=el("pg-pill"),msg=el("pg-msg"),stat=el("pg-stat"),usage=el("pg-usage"),ab=el("pg-abort");
+    pill.style.display="inline-block";pill.className="pill busy";pill.textContent="…";
+    stat.textContent=(quick?"quick test":"request")+" · "+provider+"/"+model+" · "+new Date().toLocaleTimeString();
+    msg.className="msg";msg.textContent=quick?"thinking…":"waiting for first token…";
+    usage.style.display="none";
+    ab.style.display="block";
+    var cfg=AK.UI[provider]||{};
+    if(provider==="nvidia"){
+      stat.textContent+= "  · (NVIDIA has no CORS — response may be unreadable)";
+    }
+    AK.chat.send({
+      provider:provider,key:key,model:model,
+      system:el("pg-system").value||null,
+      prompt:quick?null:el("pg-prompt").value,
+      temperature:el("pg-temp").value,
+      maxTokens:el("pg-max").value,
+      quick:quick
+    },{
+      onDelta:function(t){msg.textContent=t;}
+    }).then(function(res){
+      ab.style.display="none";
+      pill.className="pill "+(res.status==="ok"?"ok":(res.status==="opaque"?"opaque":"err"));
+      pill.textContent=res.status.toUpperCase();
+      if(res.status==="ok"){
+        msg.textContent=res.text||"(empty response)";
+        var routed=(res.raw&&res.raw.model&&res.raw.model!==model)?'<span>routed <b>'+AK.esc(res.raw.model)+'</b></span>':'';
+        if(res.usage){
+          var u=res.usage;
+          usage.style.display="flex";
+          usage.innerHTML='<span>tokens <b>'+(u.total_tokens!=null?u.total_tokens:"?")+'</b></span>'+
+            (u.prompt_tokens!=null?'<span>in <b>'+u.prompt_tokens+'</b></span>':'')+
+            (u.completion_tokens!=null?'<span>out <b>'+u.completion_tokens+'</b></span>':'')+
+            '<span>latency <b>'+res.ms+'ms</b></span>'+
+            (res.httpStatus?'<span>http <b>'+res.httpStatus+'</b></span>':'')+
+            routed;
+        } else if(routed){
+          usage.style.display="flex";
+          usage.innerHTML=routed;
+        }
+      } else if(res.status==="opaque"){
+        msg.className="msg";
+        msg.innerHTML='<div class="opaqbox">▸ request <b>sent</b> to '+AK.esc(provider)+' with your key (HTTP request accepted — it counts against the key), but the browser could not read the response because the provider does not send CORS headers.<br><br>This is expected for NVIDIA NIM. The key itself is fine.</div>';
+        usage.style.display="flex";usage.innerHTML='<span>latency <b>'+res.ms+'ms</b></span>';
+      } else {
+        msg.className="msg";
+        msg.innerHTML='<div class="errbox">'+AK.esc(res.errMsg||res.status)+'</div>';
+        usage.style.display="flex";usage.innerHTML='<span>latency <b>'+res.ms+'ms</b></span>'+(res.httpStatus?'<span>http <b>'+res.httpStatus+'</b></span>':'');
+      }
+      pgLastRaw=res.raw||(res.usage?{usage:res.usage,ms:res.ms,httpStatus:res.httpStatus,streamed:true}:null);
+      pushLog(res,provider,model,key);
+    }).catch(function(err){
+      ab.style.display="none";
+      pill.className="pill err";pill.textContent="ERR";
+      msg.innerHTML='<div class="errbox">'+AK.esc(err.message||err)+'</div>';
+      pgLastRaw=null;
+      pushLog({status:"error",text:"",usage:null,ms:0,raw:null,httpStatus:null,errMsg:err.message||String(err)},provider,model,key);
+    });
+  }
+
+})();
+</script>
+</body>
+</html>
